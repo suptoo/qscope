@@ -72,6 +72,37 @@ impl SecpolAudit {
         )
     }
 
+    pub fn to_sarif(&self, file_uri: &str) -> String {
+        let results: Vec<String> = self
+            .findings
+            .iter()
+            .map(|f| {
+                let level = match f.severity {
+                    "error" => "error",
+                    "warning" => "warning",
+                    _ => "note",
+                };
+                format!(
+                    "{{\"ruleId\":{},\"level\":{},\"message\":{{\"text\":{}}},\"locations\":[{{\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{}}},\"region\":{{\"startLine\":{}}}}}}}]}}",
+                    escape_str(f.rule_id),
+                    escape_str(level),
+                    escape_str(&format!("[{}] {} Fix: {}", f.subject_type, f.message, f.recommendation)),
+                    escape_str(file_uri),
+                    f.line.max(1)
+                )
+            })
+            .collect();
+
+        format!(
+            "{{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"QScope SecPol Auditor\",\"version\":\"0.1.0\"}}}},\"results\":{}}}]}}",
+            join_json_array(&results)
+        )
+    }
+
+    pub fn has_errors(&self) -> bool {
+        self.findings.iter().any(|f| f.severity == "error")
+    }
+
     pub fn format_human(&self) -> String {
         let mut out = String::new();
         out.push_str("=== QScope QNX 8.0 Security Policy (secpol) Audit ===\n");

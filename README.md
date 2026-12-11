@@ -25,13 +25,14 @@ Building deterministic, safety-critical software on **QNX 8.0** involves four in
 
 | Component | File Path | QNX 8.0 Technology Targeted |
 |---|---|---|
-| **IFS Buildfile Analyzer** | [`cli/src/ifs.rs`](cli/src/ifs.rs) | `mkifs` `.build` syntax, `procnto-smp-instr`, `io-sock` vs `io-pkt`, `secpolpush`, `slogger2`, `devc-ser8250`, `+compress` |
-| **SecPol Auditor** | [`cli/src/secpol.rs`](cli/src/secpol.rs) | QNX 8.0 `secpol` `type`, `allow`, `allow_attach`, `PROCMGR_AID_*`, `nonroot` least-privilege hardening |
-| **Kernel Trace Profiler** | [`cli/src/trace.rs`](cli/src/trace.rs) | `tracelogger` / `traceprinter` (`THRUNNING`, `THREADY`, `THMUTEX`, `MSG_SENDV`, `MSG_REPLYV`), priority inversion detection |
+| **IFS Buildfile Analyzer + SARIF** | [`cli/src/ifs.rs`](cli/src/ifs.rs) | `mkifs` `.build` syntax, `procnto-smp-instr`, `io-sock` vs `io-pkt`, `secpolpush`, `slogger2`, `devc-ser8250`, `+compress`, SARIF 2.1.0 CI output |
+| **SecPol Auditor + SARIF** | [`cli/src/secpol.rs`](cli/src/secpol.rs) | QNX 8.0 `secpol` `type`, `allow`, `allow_attach`, `PROCMGR_AID_*`, `nonroot` least-privilege hardening, SARIF 2.1.0 |
+| **Kernel Trace Profiler (`.kev` + `.log`)** | [`cli/src/trace.rs`](cli/src/trace.rs) | Binary QNX `.kev` (`TRACE_HEADER_BEGIN` + 16-byte `traceevent_t`) & `traceprinter` (`THRUNNING`, `THREADY`, `THMUTEX`, `MSG_SENDV`, `MSG_REPLYV`), priority inversion detection |
+| **Adaptive Partitioning (APS) Simulator** | [`cli/src/aps.rs`](cli/src/aps.rs) | QNX 8.0 `<sys/sched_aps.h>` (`sched_aps_create_parms`, `SCHED_APS_CREATE_PARTITION`) overload guarantee simulation & C code generation |
 | **QNX 8.0 Scaffolder** | [`cli/src/scaffold.rs`](cli/src/scaffold.rs) | `qcc -Vgcc_ntox86_64`, `<sys/iofunc.h>`, `<sys/dispatch.h>`, `<sys/neutrino.h>`, `<secpol/secpol.h>`, `mkifs`, QEMU |
 | **Local API & Studio Server** | [`cli/src/server.rs`](cli/src/server.rs) | Zero-dependency Rust HTTP server (`qscope serve`) serving Web Studio + JSON REST API |
 | **QNX 8.0 Reference C Examples** | [`examples/qnx8-resmgr-demo/`](examples/qnx8-resmgr-demo/) | Full QNX 8.0 Resource Manager C code, `Makefile`, `lidar_sensor.secpol`, `qnx8-qemu-x86_64.build`, `run-qemu.sh` |
-| **Interactive Web Studio** | [`web/src/App.tsx`](web/src/App.tsx) | Multi-CPU SVG Swimlane Gantt chart, Native IPC graph, live `.build` & `.secpol` editors, Scaffolder UI |
+| **Interactive Web Studio** | [`web/src/App.tsx`](web/src/App.tsx) | Multi-CPU SVG Swimlane Gantt chart, Native IPC graph, live `.build` & `.secpol` editors, APS Simulator, Scaffolder UI |
 | **QNX 8.0 Interactive Codelab** | [`web/public/codelab/index.html`](web/public/codelab/index.html) | 8-step hands-on QNX 8.0 tutorial with copyable commands and verification quizzes |
 
 ---

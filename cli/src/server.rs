@@ -3,7 +3,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 
-use crate::{ifs, scaffold, secpol, trace};
+use crate::{aps, ifs, scaffold, secpol, trace};
 
 fn content_type(path: &str) -> &'static str {
     if path.ends_with(".html") {
@@ -78,6 +78,14 @@ fn handle_client(mut stream: TcpStream, static_dir: Option<&PathBuf>) {
         ("POST", "/api/trace") => {
             let res = trace::analyze_trace(body);
             write_response(&mut stream, "200 OK", "application/json", res.to_json().as_bytes());
+        }
+        ("GET", "/api/aps/overload") => {
+            let sim = aps::simulate_aps(&aps::default_adas_scenario(true));
+            write_response(&mut stream, "200 OK", "application/json", sim.to_json().as_bytes());
+        }
+        ("GET", "/api/aps/normal") => {
+            let sim = aps::simulate_aps(&aps::default_adas_scenario(false));
+            write_response(&mut stream, "200 OK", "application/json", sim.to_json().as_bytes());
         }
         ("GET", p) if p.starts_with("/api/scaffold/") => {
             let rest = &p["/api/scaffold/".len()..];

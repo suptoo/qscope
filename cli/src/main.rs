@@ -1,3 +1,4 @@
+mod aps;
 mod ifs;
 mod json;
 mod scaffold;
@@ -10,26 +11,29 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process;
 
-const VERSION: &str = "0.1.0";
+const VERSION: &str = "0.2.0";
 
 fn print_help() {
     println!(
         r#"QScope v{ver} — Real-Time QNX 8.0 Host Developer Tool
 Analyze QNX 8.0 IFS buildfiles, audit secpol least-privilege policies,
-profile traceprinter kernel traces, and scaffold hardened QNX SDP 8.0 projects.
+profile tracelogger (.kev / traceprinter .log) kernel traces, simulate QNX 8.0
+Adaptive Partitioning (APS), and scaffold hardened QNX SDP 8.0 projects.
 
 USAGE:
-  qscope ifs analyze <file.build> [--json]
-  qscope secpol audit <file.secpol> [--json] [--emit-hardened]
-  qscope trace analyze <file.log> [--json]
+  qscope ifs analyze <file.build> [--json | --format sarif] [--fail-on-error]
+  qscope secpol audit <file.secpol> [--json | --format sarif] [--emit-hardened] [--fail-on-error]
+  qscope trace analyze <file.log|file.kev> [--json]
+  qscope aps simulate [--overload] [--json]
   qscope scaffold <resmgr|ipc-pair|realtime-sensor> --name <app> [--out <dir>] [--json]
   qscope serve [--port <8787>] [--static <dir>]
   qscope --version | --help
 
 EXAMPLES:
-  qscope ifs analyze examples/samples/legacy-qnx71.build
+  qscope ifs analyze examples/samples/legacy-qnx71.build --format sarif
   qscope secpol audit examples/samples/permissive.secpol --emit-hardened
   qscope trace analyze examples/samples/priority-inversion.trace.log
+  qscope aps simulate --overload
   qscope scaffold resmgr --name lidar_drv --out ./my-lidar-resmgr
 "#,
         ver = VERSION
@@ -46,6 +50,15 @@ fn read_input(path: &str) -> String {
     }
 }
 
+fn has_sarif_flag(args: &[String]) -> bool {
+    for w in args.windows(2) {
+        if w[0] == "--format" && w[1].eq_ignore_ascii_case("sarif") {
+            return true;
+        }
+    }
+    args.iter().any(|a| a == "--sarif")
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() || args[0] == "-h" || args[0] == "--help" {
@@ -58,29 +71,38 @@ fn main() {
     }
 
     let want_json = args.iter().any(|a| a == "--json");
+    let want_sarif = has_sarif_flag(&args);
+    let fail_on_error = args.iter().any(|a| a == "--fail-on-error");
 
     match args[0].as_str() {
         "ifs" => {
             if args.len() < 3 || args[1] != "analyze" {
-                eprintln!("Usage: qscope ifs analyze <file.build> [--json]");
+                eprintln!("Usage: qscope ifs analyze <file.build> [--json | --format sarif] [--fail-on-error]");
                 process::exit(2);
             }
             let content = read_input(&args[2]);
             let analysis = ifs::analyze_ifs(&content);
-            if want_json {
+            if want_sarif {
+                println!("{}", analysis.to_sarif(&args[2]));
+            } else if want_json {
                 println!("{}", analysis.to_json());
             } else {
                 print!("{}", analysis.format_human());
             }
+            if fail_on_error && analysis.has_errors() {
+                process::exit(1);
+            }
         }
         "secpol" => {
             if args.len() < 3 || args[1] != "audit" {
-                eprintln!("Usage: qscope secpol audit <file.secpol> [--json] [--emit-hardened]");
+                eprintln!("Usage: qscope secpol audit <file.secpol> [--json | --format sarif] [--emit-hardened] [--fail-on-error]");
                 process::exit(2);
             }
             let content = read_input(&args[2]);
             let audit = secpol::audit_secpol(&content);
-            if want_json {
+            if want_sarif {
+                println!("{}", audit.to_sarif(&args[2]));
+            } else if want_json {
                 println!("{}", audit.to_json());
             } else {
                 print!("{}", audit.format_human());
@@ -88,18 +110,42 @@ fn main() {
                     println!("\n--- Recommended Hardened QNX 8.0 Policy ---\n{}", audit.hardened_suggestion);
                 }
             }
+            if fail_on_error && audit.has_errors() {
+                process::exit(1);
+            }
         }
         "trace" => {
             if args.len() < 3 || args[1] != "analyze" {
-                eprintln!("Usage: qscope trace analyze <file.log> [--json]");
+                eprintln!("Usage: qscope trace analyze <file.log|file.kev> [--json]");
                 process::exit(2);
             }
-            let content = read_input(&args[2]);
-            let analysis = trace::analyze_trace(&content);
+            let raw_bytes = match fs::read(&args[2]) {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("Error reading '{}': {}", args[2], e);
+                    process::exit(1);
+                }
+            };
+            let normalized = trace::decode_kev_bytes(&raw_bytes)
+                .unwrap_or_else(|| String::from_utf8_lossy(&raw_bytes).into_owned());
+            let analysis = trace::analyze_trace(&normalized);
             if want_json {
                 println!("{}", analysis.to_json());
             } else {
                 print!("{}", analysis.format_human());
+            }
+        }
+        "aps" => {
+            if args.len() < 2 || args[1] != "simulate" {
+                eprintln!("Usage: qscope aps simulate [--overload] [--json]");
+                process::exit(2);
+            }
+            let overload = args.iter().any(|a| a == "--overload");
+            let sim = aps::simulate_aps(&aps::default_adas_scenario(overload));
+            if want_json {
+                println!("{}", sim.to_json());
+            } else {
+                print!("{}", sim.format_human());
             }
         }
         "scaffold" => {

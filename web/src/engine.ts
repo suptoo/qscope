@@ -128,6 +128,109 @@ export interface GeneratedFile {
   content: string;
 }
 
+export interface ApsPartitionInput {
+  name: string;
+  budget_pct: number;
+  critical_ms: number;
+  demand_pct: number;
+  is_safety_critical: boolean;
+}
+
+export interface ApsPartitionResult {
+  name: string;
+  budget_pct: number;
+  demand_pct: number;
+  granted_aps_pct: number;
+  granted_fair_pct: number;
+  critical_ms: number;
+  aps_deadline_met: boolean;
+  fair_deadline_met: boolean;
+  status: 'PROTECTED' | 'THROTTLED' | 'HEALTHY' | 'STARVED';
+}
+
+export interface ApsSimulation {
+  total_budget_pct: number;
+  total_demand_pct: number;
+  overload: boolean;
+  valid_config: boolean;
+  partitions: ApsPartitionResult[];
+  c_snippet: string;
+}
+
+export function simulateApsLocal(inputs: ApsPartitionInput[]): ApsSimulation {
+  const total_budget_pct = inputs.reduce((s, p) => s + p.budget_pct, 0);
+  const total_demand_pct = inputs.reduce((s, p) => s + p.demand_pct, 0);
+  const overload = total_demand_pct > 100;
+  const valid_config = Math.abs(total_budget_pct - 100) <= 0.5;
+
+  const granted = inputs.map((p) => Math.min(p.demand_pct, p.budget_pct));
+  const used = granted.reduce((a, b) => a + b, 0);
+  const spare = Math.max(0, 100 - used);
+  const unmet = inputs.map((p, i) => Math.max(0, p.demand_pct - granted[i]));
+  const totalUnmet = unmet.reduce((a, b) => a + b, 0);
+
+  if (spare > 0 && totalUnmet > 0) {
+    unmet.forEach((u, i) => {
+      granted[i] += Math.min(u, spare * (u / totalUnmet));
+    });
+  }
+
+  const partitions: ApsPartitionResult[] = inputs.map((p, i) => {
+    const gAps = granted[i];
+    const gFair = total_demand_pct > 100 ? (p.demand_pct / total_demand_pct) * 100 : p.demand_pct;
+    const req = Math.min(p.demand_pct, p.budget_pct);
+    const apsMet = gAps + 0.01 >= req;
+    const fairMet = gFair + 0.01 >= req;
+    const status: ApsPartitionResult['status'] = !apsMet
+      ? 'STARVED'
+      : overload && p.is_safety_critical && !fairMet
+      ? 'PROTECTED'
+      : p.demand_pct > p.budget_pct && overload
+      ? 'THROTTLED'
+      : 'HEALTHY';
+    return {
+      name: p.name,
+      budget_pct: p.budget_pct,
+      demand_pct: p.demand_pct,
+      granted_aps_pct: gAps,
+      granted_fair_pct: gFair,
+      critical_ms: p.critical_ms,
+      aps_deadline_met: apsMet,
+      fair_deadline_met: fairMet,
+      status,
+    };
+  });
+
+  const cLines = [
+    '/* QNX 8.0 Adaptive Partitioning (APS) Setup — <sys/sched_aps.h> */',
+    '#include <sys/sched_aps.h>',
+    '#include <sys/neutrino.h>',
+    '',
+    'void configure_qnx8_aps(void) {',
+    '    sched_aps_create_parms p;',
+  ];
+  for (const inp of inputs) {
+    cLines.push(
+      '    APS_INIT_DATA(&p);',
+      `    p.name = "${inp.name}";`,
+      `    p.budget_percent = ${Math.round(inp.budget_pct)};`,
+      `    p.critical_budget_ms = ${Math.round(inp.critical_ms)};`,
+      '    SchedCtl(SCHED_APS_CREATE_PARTITION, &p, sizeof(p));',
+      '',
+    );
+  }
+  cLines.push('}');
+
+  return {
+    total_budget_pct,
+    total_demand_pct,
+    overload,
+    valid_config,
+    partitions,
+    c_snippet: cLines.join('\n'),
+  };
+}
+
 export const PRESETS = {
   legacyIfs: `# Legacy QNX 7.1 x86_64 Buildfile (Needs Migration to QNX 8.0 + Security Hardening)
 [virtual=x86_64,bios] boot = {

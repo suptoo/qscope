@@ -254,6 +254,82 @@ fn parse_timestamp_us(token: &str) -> Option<f64> {
     clean.parse::<f64>().ok()
 }
 
+/// Decodes a QNX 8.0 binary `.kev` file (TRACE_HEADER_BEGIN ... TRACE_HEADER_END + 16-byte traceevent_t records)
+/// into normalized traceprinter lines so the same real-time analyzer processes both `.kev` and `.log` inputs!
+pub fn decode_kev_bytes(bytes: &[u8]) -> Option<String> {
+    let marker_begin = b"TRACE_HEADER_BEGIN";
+    let marker_end = b"TRACE_HEADER_END";
+    let has_begin = bytes.windows(marker_begin.len()).any(|w| w == marker_begin);
+    if !has_begin {
+        return None;
+    }
+    let end_pos = bytes
+        .windows(marker_end.len())
+        .position(|w| w == marker_end)
+        .map(|p| p + marker_end.len())?;
+
+    let header_str = String::from_utf8_lossy(&bytes[..end_pos]);
+    let mut cycles_per_sec: f64 = 1_000_000_000.0;
+    let mut out = String::from("# Decoded from QNX 8.0 binary .kev kernel trace\n");
+    for line in header_str.lines() {
+        if let Some(rest) = line.strip_prefix("TRACE_CYCLES_PER_SEC::") {
+            if let Ok(v) = rest.trim().parse::<f64>() {
+                if v > 0.0 {
+                    cycles_per_sec = v;
+                }
+            }
+        }
+    }
+
+    // Advance past null/newline padding after TRACE_HEADER_END to 16-byte traceevent_t stream
+    let mut offset = end_pos;
+    while offset < bytes.len() && (bytes[offset] == b'\n' || bytes[offset] == b'\r' || bytes[offset] == 0) {
+        offset += 1;
+    }
+
+    // Standard QNX traceevent_t (16 bytes little-endian):
+    // [0..4]: header (bits 0..9 event_id, bits 10..15 class, bits 24..29 cpu)
+    // [4..8]: timestamp (cycles)
+    // [8..12]: data[0] (pid)
+    // [12..16]: data[1] (tid | (prio << 16))
+    while offset + 16 <= bytes.len() {
+        let hdr = u32::from_le_bytes(bytes[offset..offset + 4].try_into().ok()?);
+        let ts_cycles = u32::from_le_bytes(bytes[offset + 4..offset + 8].try_into().ok()?);
+        let d0 = u32::from_le_bytes(bytes[offset + 8..offset + 12].try_into().ok()?);
+        let d1 = u32::from_le_bytes(bytes[offset + 12..offset + 16].try_into().ok()?);
+        offset += 16;
+
+        let event_id = hdr & 0x3FF;
+        let class_id = (hdr >> 10) & 0x3F;
+        let cpu = (hdr >> 24) & 0x3F;
+        let ts_us = (ts_cycles as f64 / cycles_per_sec) * 1_000_000.0;
+        let pid = d0;
+        let tid = d1 & 0xFFFF;
+        let prio = (d1 >> 16) & 0xFF;
+
+        let (class_name, ev_name) = match (class_id, event_id) {
+            (4, 1) => ("THREAD", "THRUNNING"),
+            (4, 2) => ("THREAD", "THREADY"),
+            (4, 3) => ("THREAD", "THMUTEX"),
+            (5, 1) => ("COMM", "MSG_SENDV"),
+            (5, 2) => ("COMM", "MSG_REPLYV"),
+            _ => ("SYSTEM", "EVENT"),
+        };
+
+        out.push_str(&format!(
+            "t:{:.1}us CPU:{:02} {} {} pid={} tid={} prio={}\n",
+            ts_us,
+            cpu,
+            class_name,
+            ev_name,
+            pid,
+            tid.max(1),
+            prio.max(10)
+        ));
+    }
+    Some(out)
+}
+
 pub fn analyze_trace(content: &str) -> TraceAnalysis {
     let mut events: Vec<TraceEvent> = Vec::new();
     let mut pid_names: HashMap<u32, String> = HashMap::new();
@@ -583,5 +659,29 @@ t:380us CPU:00 THREAD THRUNNING pid=100 tid=1 prio=50 name=safety_ctrl
         assert_eq!(res.ipc_edges[0].to_process, "sensor_resmgr");
         assert!(!res.priority_inversions.is_empty());
         assert!(res.health_score < 80);
+    }
+
+    #[test]
+    fn decodes_binary_qnx_kev_header_and_events() {
+        let mut kev = b"TRACE_HEADER_BEGIN\nTRACE_SYSNAME::QNX\nTRACE_CYCLES_PER_SEC::1000000\nTRACE_HEADER_END\n".to_vec();
+        // Record 1: CPU 0, class 4 (THREAD), event 1 (THRUNNING), t=100us, pid=4098, tid=1, prio=55
+        let hdr1: u32 = (0 << 24) | (4 << 10) | 1;
+        kev.extend_from_slice(&hdr1.to_le_bytes());
+        kev.extend_from_slice(&100u32.to_le_bytes());
+        kev.extend_from_slice(&4098u32.to_le_bytes());
+        kev.extend_from_slice(&((55u32 << 16) | 1u32).to_le_bytes());
+        // Record 2: CPU 0, class 4 (THREAD), event 2 (THREADY), t=250us, pid=4098, tid=1, prio=55
+        let hdr2: u32 = (0 << 24) | (4 << 10) | 2;
+        kev.extend_from_slice(&hdr2.to_le_bytes());
+        kev.extend_from_slice(&250u32.to_le_bytes());
+        kev.extend_from_slice(&4098u32.to_le_bytes());
+        kev.extend_from_slice(&((55u32 << 16) | 1u32).to_le_bytes());
+
+        let decoded = decode_kev_bytes(&kev).expect("should decode binary .kev");
+        assert!(decoded.contains("THRUNNING"));
+        let analysis = analyze_trace(&decoded);
+        assert_eq!(analysis.total_events, 2);
+        assert_eq!(analysis.threads[0].pid, 4098);
+        assert_eq!(analysis.threads[0].priority, 55);
     }
 }

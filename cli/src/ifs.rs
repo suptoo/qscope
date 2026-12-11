@@ -106,6 +106,37 @@ impl IfsAnalysis {
         )
     }
 
+    pub fn to_sarif(&self, file_uri: &str) -> String {
+        let results: Vec<String> = self
+            .diagnostics
+            .iter()
+            .map(|d| {
+                let level = match d.severity {
+                    Severity::Error => "error",
+                    Severity::Warning => "warning",
+                    Severity::Info => "note",
+                };
+                format!(
+                    "{{\"ruleId\":{},\"level\":{},\"message\":{{\"text\":{}}},\"locations\":[{{\"physicalLocation\":{{\"artifactLocation\":{{\"uri\":{}}},\"region\":{{\"startLine\":{}}}}}}}]}}",
+                    escape_str(d.rule_id),
+                    escape_str(level),
+                    escape_str(&format!("{} Fix: {}", d.message, d.suggestion)),
+                    escape_str(file_uri),
+                    d.line.max(1)
+                )
+            })
+            .collect();
+
+        format!(
+            "{{\"$schema\":\"https://json.schemastore.org/sarif-2.1.0.json\",\"version\":\"2.1.0\",\"runs\":[{{\"tool\":{{\"driver\":{{\"name\":\"QScope IFS Analyzer\",\"version\":\"0.1.0\"}}}},\"results\":{}}}]}}",
+            join_json_array(&results)
+        )
+    }
+
+    pub fn has_errors(&self) -> bool {
+        self.diagnostics.iter().any(|d| d.severity == Severity::Error)
+    }
+
     pub fn format_human(&self) -> String {
         let mut out = String::new();
         out.push_str("=== QScope QNX 8.0 IFS Buildfile Analysis ===\n");

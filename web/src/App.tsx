@@ -6,24 +6,29 @@ import {
   CheckCircle2,
   Copy,
   Cpu,
+  Download,
   FileCode2,
+  Gauge,
   Layers,
   Shield,
   ShieldCheck,
   Sparkles,
   Terminal,
+  Upload,
   Wrench,
 } from 'lucide-react';
 import {
+  ApsPartitionInput,
   PRESETS,
   analyzeIfsLocal,
   analyzeTraceLocal,
   auditSecpolLocal,
   scaffoldLocal,
+  simulateApsLocal,
   TraceAnalysis,
 } from './engine';
 
-type Tab = 'trace' | 'ifs' | 'secpol' | 'scaffold';
+type Tab = 'trace' | 'ifs' | 'secpol' | 'aps' | 'scaffold';
 
 const THREAD_COLORS = ['#22d3ee', '#818cf8', '#10b981', '#f59e0b', '#f472b6', '#38bdf8'];
 
@@ -210,6 +215,11 @@ export default function App() {
   const [scaffoldName, setScaffoldName] = useState('lidar_sensor');
   const [selectedFileIdx, setSelectedFileIdx] = useState(0);
   const [copiedMsg, setCopiedMsg] = useState('');
+  const [apsParts, setApsParts] = useState<ApsPartitionInput[]>([
+    { name: 'safety_brake', budget_pct: 40, critical_ms: 15, demand_pct: 36, is_safety_critical: true },
+    { name: 'lidar_perception', budget_pct: 35, critical_ms: 10, demand_pct: 32, is_safety_critical: true },
+    { name: 'ota_infotainment', budget_pct: 25, critical_ms: 0, demand_pct: 140, is_safety_critical: false },
+  ]);
 
   useEffect(() => {
     fetch('http://127.0.0.1:8787/api/health')
@@ -220,6 +230,7 @@ export default function App() {
   const traceAnalysis = useMemo(() => analyzeTraceLocal(traceInput), [traceInput]);
   const ifsAnalysis = useMemo(() => analyzeIfsLocal(ifsInput), [ifsInput]);
   const secpolAudit = useMemo(() => auditSecpolLocal(secpolInput), [secpolInput]);
+  const apsSim = useMemo(() => simulateApsLocal(apsParts), [apsParts]);
   const scaffoldFiles = useMemo(() => scaffoldLocal(scaffoldTpl, scaffoldName), [scaffoldTpl, scaffoldName]);
 
   const activeFile = scaffoldFiles[selectedFileIdx] ?? scaffoldFiles[0];
@@ -228,6 +239,22 @@ export default function App() {
     navigator.clipboard?.writeText(text);
     setCopiedMsg(label);
     setTimeout(() => setCopiedMsg(''), 1800);
+  };
+
+  const downloadText = (filename: string, content: string) => {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleFileUpload = (setter: (val: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    file.text().then((txt) => setter(txt));
   };
 
   return (
@@ -270,6 +297,10 @@ export default function App() {
         <button className={`tab-btn ${tab === 'secpol' ? 'active' : ''}`} onClick={() => setTab('secpol')}>
           <Shield size={16} />
           SecPol Auditor
+        </button>
+        <button className={`tab-btn ${tab === 'aps' ? 'active' : ''}`} onClick={() => setTab('aps')}>
+          <Gauge size={16} />
+          APS Scheduler Sim
         </button>
         <button className={`tab-btn ${tab === 'scaffold' ? 'active' : ''}`} onClick={() => setTab('scaffold')}>
           <Wrench size={16} />
@@ -325,6 +356,10 @@ export default function App() {
                 >
                   Load Healthy RTOS Trace
                 </button>
+                <label className="chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Upload size={12} /> Upload .log
+                  <input type="file" accept=".log,.txt" hidden onChange={handleFileUpload(setTraceInput)} />
+                </label>
               </div>
             </div>
             <div className="panel-body">
@@ -477,6 +512,10 @@ export default function App() {
                   >
                     Hardened QNX 8.0
                   </button>
+                  <label className="chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <Upload size={12} /> Upload .build
+                    <input type="file" accept=".build,.txt" hidden onChange={handleFileUpload(setIfsInput)} />
+                  </label>
                 </div>
               </div>
               <textarea
@@ -594,6 +633,13 @@ export default function App() {
                   >
                     <Sparkles size={13} /> Auto-Harden Policy
                   </button>
+                  <button
+                    className="chip"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                    onClick={() => downloadText('hardened-qnx8.secpol', secpolAudit.hardened_suggestion)}
+                  >
+                    <Download size={12} /> Export .secpol
+                  </button>
                 </div>
               </div>
               <textarea
@@ -674,7 +720,143 @@ export default function App() {
         </>
       )}
 
-      {/* TAB 4: QNX 8.0 PROJECT SCAFFOLDER */}
+      {/* TAB 4: QNX 8.0 APS SCHEDULER SIMULATOR */}
+      {tab === 'aps' && (
+        <>
+          <div className="kpi-grid">
+            <div className="kpi-card">
+              <div className="kpi-label">Total CPU Demand</div>
+              <div className={`kpi-value ${apsSim.overload ? 'score-warn' : 'score-good'}`}>
+                {apsSim.total_demand_pct.toFixed(0)}%
+              </div>
+              <div className="kpi-sub">{apsSim.overload ? 'Overload — APS Guarantees Active' : 'Normal — Free-Time Sharing Active'}</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">QNX 8.0 APS Safety</div>
+              <div className="kpi-value score-good">
+                {apsSim.partitions.filter((p) => p.aps_deadline_met).length}/{apsSim.partitions.length}
+              </div>
+              <div className="kpi-sub">Partitions meeting real-time budget</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Non-RTOS Fair Share</div>
+              <div className={`kpi-value ${apsSim.partitions.some((p) => !p.fair_deadline_met) ? 'score-bad' : 'score-good'}`}>
+                {apsSim.partitions.filter((p) => p.fair_deadline_met).length}/{apsSim.partitions.length}
+              </div>
+              <div className="kpi-sub">Without QNX Adaptive Partitioning</div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Configured Budget Sum</div>
+              <div className={`kpi-value ${apsSim.valid_config ? 'score-good' : 'score-bad'}`}>
+                {apsSim.total_budget_pct.toFixed(0)}%
+              </div>
+              <div className="kpi-sub">Must equal 100% across APS partitions</div>
+            </div>
+          </div>
+
+          <div className="split-grid">
+            <div className="panel">
+              <div className="panel-header">
+                <div className="panel-title">
+                  <Gauge size={15} color="#22d3ee" /> QNX 8.0 Adaptive Partitioning Controls
+                </div>
+                <div className="preset-row">
+                  <button
+                    className={`chip ${apsParts[2].demand_pct > 100 ? 'active' : ''}`}
+                    onClick={() =>
+                      setApsParts([
+                        { name: 'safety_brake', budget_pct: 40, critical_ms: 15, demand_pct: 36, is_safety_critical: true },
+                        { name: 'lidar_perception', budget_pct: 35, critical_ms: 10, demand_pct: 32, is_safety_critical: true },
+                        { name: 'ota_infotainment', budget_pct: 25, critical_ms: 0, demand_pct: 140, is_safety_critical: false },
+                      ])
+                    }
+                  >
+                    Inject Runaway OTA Flood (140%)
+                  </button>
+                  <button
+                    className={`chip ${apsParts[2].demand_pct <= 40 ? 'active' : ''}`}
+                    onClick={() =>
+                      setApsParts([
+                        { name: 'safety_brake', budget_pct: 40, critical_ms: 15, demand_pct: 36, is_safety_critical: true },
+                        { name: 'lidar_perception', budget_pct: 35, critical_ms: 10, demand_pct: 32, is_safety_critical: true },
+                        { name: 'ota_infotainment', budget_pct: 25, critical_ms: 0, demand_pct: 20, is_safety_critical: false },
+                      ])
+                    }
+                  >
+                    Normal Load
+                  </button>
+                </div>
+              </div>
+              <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {apsParts.map((part, idx) => {
+                  const res = apsSim.partitions[idx];
+                  return (
+                    <div key={part.name} style={{ padding: 14, borderRadius: 10, background: '#121a2b', border: '1px solid #1e293b' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <strong style={{ fontFamily: 'JetBrains Mono', fontSize: 13 }}>
+                          {part.name} {part.is_safety_critical ? '(Safety-Critical)' : '(Best-Effort)'}
+                        </strong>
+                        <span className={`sev-pill ${res.status === 'PROTECTED' || res.status === 'HEALTHY' ? 'info' : res.status === 'THROTTLED' ? 'warning' : 'error'}`}>
+                          {res.status}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12, fontFamily: 'JetBrains Mono', color: '#94a3b8', marginBottom: 10 }}>
+                        <span>APS Budget: <strong style={{ color: '#22d3ee' }}>{part.budget_pct}%</strong></span>
+                        <span>CPU Demand: <strong style={{ color: '#e2e8f0' }}>{part.demand_pct}%</strong></span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={160}
+                          value={part.demand_pct}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setApsParts((prev) => prev.map((x, i) => (i === idx ? { ...x, demand_pct: val } : x)));
+                          }}
+                          style={{ flex: 1, minWidth: 120 }}
+                        />
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr 56px', alignItems: 'center', gap: 8, marginBottom: 6, fontSize: 11.5, fontFamily: 'JetBrains Mono' }}>
+                        <span style={{ color: '#10b981' }}>QNX 8.0 APS</span>
+                        <div style={{ height: 10, background: '#04070d', borderRadius: 5, overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(100, res.granted_aps_pct)}%`, height: '100%', background: '#10b981' }} />
+                        </div>
+                        <span>{res.granted_aps_pct.toFixed(1)}%</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr 56px', alignItems: 'center', gap: 8, fontSize: 11.5, fontFamily: 'JetBrains Mono' }}>
+                        <span style={{ color: res.fair_deadline_met ? '#94a3b8' : '#f43f5e' }}>Non-RTOS OS</span>
+                        <div style={{ height: 10, background: '#04070d', borderRadius: 5, overflow: 'hidden' }}>
+                          <div style={{ width: `${Math.min(100, res.granted_fair_pct)}%`, height: '100%', background: res.fair_deadline_met ? '#64748b' : '#f43f5e' }} />
+                        </div>
+                        <span>{res.granted_fair_pct.toFixed(1)}%</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-header">
+                <div className="panel-title">
+                  <FileCode2 size={15} color="#818cf8" /> Generated QNX 8.0 APS C Code (&lt;sys/sched_aps.h&gt;)
+                </div>
+                <button
+                  className="btn"
+                  style={{ padding: '5px 10px', fontSize: 12 }}
+                  onClick={() => copyText(apsSim.c_snippet, 'APS C code copied!')}
+                >
+                  <Copy size={13} /> {copiedMsg || 'Copy C Code'}
+                </button>
+              </div>
+              <div className="panel-body">
+                <pre className="code-preview">{apsSim.c_snippet}</pre>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* TAB 5: QNX 8.0 PROJECT SCAFFOLDER */}
       {tab === 'scaffold' && (
         <div className="panel">
           <div className="panel-header">
