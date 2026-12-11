@@ -1,0 +1,16 @@
+# QNX 8.0 traceprinter Kernel Trace Capture (Healthy RTOS with Priority Inheritance)
+t:00000000us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000040us CPU:00 COMM   MSG_SENDV pid=4098 tid=1 prio=55 target_pid=4104 name=brake_ctrl
+t:00000050us CPU:00 THREAD THRUNNING pid=4104 tid=1 prio=55 name=lidar_sensor
+t:00000115us CPU:00 COMM   MSG_REPLYV pid=4104 tid=1 prio=55 target_pid=4098 name=lidar_sensor
+t:00000125us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000135us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000210us CPU:00 COMM   MSG_SENDV pid=4098 tid=1 prio=55 target_pid=4108 name=brake_ctrl
+t:00000220us CPU:01 THREAD THRUNNING pid=4108 tid=1 prio=55 name=can_bus_drv
+t:00000280us CPU:01 COMM   MSG_REPLYV pid=4108 tid=1 prio=55 target_pid=4098 name=can_bus_drv
+t:00000290us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000300us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000420us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000430us CPU:01 THREAD THRUNNING pid=4120 tid=1 prio=14 name=ota_logger
+t:00000700us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000800us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl

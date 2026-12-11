@@ -1,0 +1,13 @@
+# Overly Permissive QNX Security Policy (Audit Demo)
+type lidar_sensor_t;
+type ota_agent_t;
+type adas_ctrl_t;
+
+allow lidar_sensor_t self:ability PROCMGR_AID_ROOT;
+allow lidar_sensor_t self:ability PROCMGR_AID_MEM_PHYS;
+allow_attach lidar_sensor_t /dev;
+
+allow ota_agent_t *;
+allow ota_agent_t self:ability PROCMGR_AID_SPAWN_SETUID;
+
+allow adas_ctrl_t self:ability PROCMGR_AID_PATHSPACE;

@@ -1,0 +1,12 @@
+# Hardened Least-Privilege QNX 8.0 Security Policy
+type lidar_sensor_t;
+type adas_ctrl_t;
+type io_sock_t;
+
+allow_attach lidar_sensor_t /dev/lidar_sensor;
+allow lidar_sensor_t self:ability nonroot;
+
+allow_attach adas_ctrl_t /dev/adas_ctrl;
+allow adas_ctrl_t self:ability nonroot;
+
+allow io_sock_t self:ability nonroot;

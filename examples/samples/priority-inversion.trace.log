@@ -1,0 +1,27 @@
+# QNX 8.0 traceprinter Kernel Trace Capture (Priority Inversion & IPC Contention)
+# Captured via: tracelogger -s 2 -f /tmp/qnx8.kev && traceprinter -f /tmp/qnx8.kev
+t:00000000us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000045us CPU:00 COMM   MSG_SENDV pid=4098 tid=1 prio=55 target_pid=4104 name=brake_ctrl
+t:00000055us CPU:00 THREAD THMUTEX   pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000070us CPU:00 THREAD THRUNNING pid=4104 tid=1 prio=30 name=lidar_sensor
+t:00000110us CPU:01 THREAD THRUNNING pid=4120 tid=1 prio=14 name=ota_logger
+t:00000140us CPU:00 THREAD THREADY   pid=4104 tid=1 prio=30 name=lidar_sensor
+t:00000145us CPU:00 THREAD THRUNNING pid=4120 tid=2 prio=14 name=ota_logger
+t:00000390us CPU:00 THREAD THRUNNING pid=4104 tid=1 prio=30 name=lidar_sensor
+t:00000460us CPU:00 COMM   MSG_REPLYV pid=4104 tid=1 prio=30 target_pid=4098 name=lidar_sensor
+t:00000475us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000510us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000580us CPU:00 COMM   MSG_SENDV pid=4098 tid=1 prio=55 target_pid=4108 name=brake_ctrl
+t:00000600us CPU:01 THREAD THRUNNING pid=4108 tid=1 prio=48 name=can_bus_drv
+t:00000690us CPU:01 COMM   MSG_REPLYV pid=4108 tid=1 prio=48 target_pid=4098 name=can_bus_drv
+t:00000705us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000720us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000840us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00000860us CPU:01 THREAD THRUNNING pid=4120 tid=1 prio=14 name=ota_logger
+t:00001050us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00001120us CPU:00 COMM   MSG_SENDV pid=4098 tid=1 prio=55 target_pid=4104 name=brake_ctrl
+t:00001160us CPU:00 THREAD THRUNNING pid=4104 tid=1 prio=30 name=lidar_sensor
+t:00001290us CPU:00 COMM   MSG_REPLYV pid=4104 tid=1 prio=30 target_pid=4098 name=lidar_sensor
+t:00001310us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00001330us CPU:00 THREAD THRUNNING pid=4098 tid=1 prio=55 name=brake_ctrl
+t:00001500us CPU:00 THREAD THREADY   pid=4098 tid=1 prio=55 name=brake_ctrl

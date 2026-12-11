@@ -1,0 +1,9 @@
+# QNX 8.0 Least-Privilege Security Policy for lidar_sensor
+type lidar_sensor_t;
+
+allow_attach lidar_sensor_t /dev/lidar_sensor;
+
+allow lidar_sensor_t self:ability {
+    nonroot
+    priority:1-63
+};

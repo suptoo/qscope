@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QNX 8.0 Codelab — Zero-to-Hardened Resource Manager, SecPol &amp; Kernel Tracing</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #070b13;
+        --surface: #0e1525;
+        --surface-2: #141e33;
+        --border: #1f2b42;
+        --text: #e2e8f0;
+        --muted: #94a3b8;
+        --cyan: #22d3ee;
+        --emerald: #10b981;
+        --amber: #f59e0b;
+        --mono: 'JetBrains Mono', monospace;
+        --sans: 'Inter', sans-serif;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        line-height: 1.65;
+        display: flex;
+        min-height: 100vh;
+      }
+      aside {
+        width: 300px;
+        flex-shrink: 0;
+        background: var(--surface);
+        border-right: 1px solid var(--border);
+        padding: 20px 16px;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        overflow-y: auto;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 18px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      .logo-badge {
+        width: 34px; height: 34px; border-radius: 8px;
+        background: linear-gradient(135deg, #06b6d4, #6366f1);
+        color: #030712; font-weight: 800; font-family: var(--mono);
+        display: grid; place-items: center;
+      }
+      .step-nav { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+      .step-btn {
+        width: 100%; text-align: left; background: transparent;
+        border: 1px solid transparent; border-radius: 9px;
+        padding: 10px 12px; color: var(--muted); cursor: pointer;
+        display: flex; align-items: center; gap: 10px; font-size: 13px;
+        transition: all 0.15s ease;
+      }
+      .step-btn:hover { background: var(--surface-2); color: var(--text); }
+      .step-btn.active {
+        background: rgba(34, 211, 238, 0.12);
+        border-color: rgba(34, 211, 238, 0.4);
+        color: var(--cyan); font-weight: 600;
+      }
+      .step-num {
+        width: 24px; height: 24px; border-radius: 50%;
+        background: var(--surface-2); border: 1px solid var(--border);
+        display: grid; place-items: center; font-family: var(--mono);
+        font-size: 11px; flex-shrink: 0;
+      }
+      .step-btn.active .step-num { background: var(--cyan); color: #030712; border-color: var(--cyan); font-weight: 700; }
+      main {
+        flex: 1; max-width: 920px; padding: 36px 44px 80px; margin: 0 auto;
+      }
+      .top-links {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 24px; flex-wrap: wrap; gap: 10px;
+      }
+      .pill-link {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border);
+        background: var(--surface); color: var(--text); text-decoration: none;
+        font-size: 13px; font-weight: 600;
+      }
+      .pill-link:hover { border-color: var(--cyan); color: var(--cyan); }
+      .meta-bar {
+        display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;
+        font-family: var(--mono); font-size: 12px; color: var(--cyan);
+      }
+      h1 { font-size: 30px; letter-spacing: -0.02em; margin-bottom: 12px; }
+      h2 { font-size: 20px; margin: 24px 0 10px; color: #f8fafc; }
+      p { margin-bottom: 14px; color: #cbd5e1; }
+      ul, ol { margin: 0 0 16px 22px; color: #cbd5e1; }
+      li { margin-bottom: 6px; }
+      .callout {
+        padding: 14px 16px; border-radius: 10px; margin: 18px 0;
+        background: rgba(34, 211, 238, 0.08); border-left: 3px solid var(--cyan);
+        font-size: 14px;
+      }
+      .callout.warn {
+        background: rgba(245, 158, 11, 0.08); border-left-color: var(--amber);
+      }
+      .code-wrap {
+        position: relative; margin: 16px 0;
+      }
+      pre {
+        background: #04070d; border: 1px solid var(--border);
+        border-radius: 10px; padding: 16px; overflow-x: auto;
+        font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+        color: #e2e8f0;
+      }
+      .copy-btn {
+        position: absolute; top: 10px; right: 10px;
+        background: var(--surface-2); border: 1px solid var(--border);
+        color: var(--muted); border-radius: 6px; padding: 4px 9px;
+        font-size: 11px; font-family: var(--mono); cursor: pointer;
+      }
+      .copy-btn:hover { color: var(--cyan); border-color: var(--cyan); }
+      .quiz {
+        margin-top: 22px; padding: 16px; border-radius: 12px;
+        background: var(--surface); border: 1px solid var(--border);
+      }
+      .quiz h3 { font-size: 14px; margin-bottom: 10px; color: var(--cyan); font-family: var(--mono); }
+      .quiz-opt {
+        display: block; width: 100%; text-align: left;
+        padding: 9px 12px; margin-bottom: 6px; border-radius: 8px;
+        background: var(--surface-2); border: 1px solid var(--border);
+        color: var(--text); cursor: pointer; font-size: 13px;
+      }
+      .quiz-opt:hover { border-color: var(--cyan); }
+      .quiz-feedback { font-size: 13px; margin-top: 8px; font-weight: 600; }
+      .pager {
+        display: flex; justify-content: space-between; margin-top: 34px;
+        padding-top: 20px; border-top: 1px solid var(--border);
+      }
+      .btn {
+        padding: 10px 18px; border-radius: 9px; border: 1px solid var(--border);
+        background: var(--surface-2); color: var(--text); font-weight: 600;
+        cursor: pointer; font-size: 14px;
+      }
+      .btn.primary {
+        background: linear-gradient(135deg, #0891b2, #4f46e5);
+        border-color: transparent; color: #fff;
+      }
+      .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      @media (max-width: 860px) {
+        body { flex-direction: column; }
+        aside { width: 100%; height: auto; position: static; }
+        main { padding: 24px 18px 60px; }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <div class="logo">
+        <div class="logo-badge">QS</div>
+        <div>
+          <div style="font-weight:700;font-size:15px;">QNX 8.0 Codelab</div>
+          <div style="font-size:11px;color:#94a3b8;">Zero-to-Hardened RTOS Guide</div>
+        </div>
+      </div>
+      <ul class="step-nav" id="stepNav"></ul>
+      <div style="margin-top:20px;padding-top:14px;border-top:1px solid #1f2b42;font-size:12px;color:#94a3b8;">
+        Total time: ~25 mins<br />
+        Target: QNX SDP 8.0 + QEMU x86_64
+      </div>
+    </aside>
+
+    <main>
+      <div class="top-links">
+        <a class="pill-link" href="../index.html">← Back to QScope Studio</a>
+        <a class="pill-link" href="https://github.com/suptoo/qscope" target="_blank" rel="noreferrer">GitHub Repository ↗</a>
+      </div>
+      <div id="content"></div>
+      <div class="pager">
+        <button class="btn" id="prevBtn">← Previous</button>
+        <button class="btn primary" id="nextBtn">Next Step →</button>
+      </div>
+    </main>
+
+    <script>
+      const STEPS = [
+        {
+          title: 'Overview & Architecture',
+          duration: '2 min',
+          html: `
+            <div class="meta-bar"><span>STEP 1 OF 8</span><span>•</span><span>2 MIN</span><span>•</span><span>QNX SDP 8.0</span></div>
+            <h1>Zero-to-Hardened on QNX 8.0</h1>
+            <p>Welcome! In this hands-on codelab, you will build, secure, boot on QEMU, and profile a production-style <strong>QNX 8.0 Resource Manager</strong> using QNX's native microkernel features (<code>resmgr_attach</code>, <code>io-sock</code>, <code>secpol</code>, and <code>tracelogger</code>) together with <strong>QScope</strong>.</p>
+            <div class="callout">
+              <strong>What you will learn:</strong>
+              <ul>
+                <li>Scaffolding a QNX 8.0 Resource Manager with <code>qcc</code> and <code>mkifs</code>.</li>
+                <li>Migrating legacy QNX 7.1 <code>io-pkt</code> buildfiles to QNX 8.0 <code>io-sock</code>.</li>
+                <li>Enforcing least-privilege isolation with <code>secpolcompile</code>, <code>secpolpush</code>, and <code>secpol_transition_type()</code>.</li>
+                <li>Booting an instrumented QNX 8.0 image (<code>procnto-smp-instr</code>) in QEMU x86_64.</li>
+                <li>Capturing kernel traces with <code>tracelogger</code> and eliminating Priority Inversion bugs.</li>
+              </ul>
+            </div>
+            <h2>Prerequisites</h2>
+            <ul>
+              <li><strong>QNX Everywhere (Free Non-Commercial License):</strong> QNX SDP 8.0 installed on Linux, macOS, or Windows (WSL2).</li>
+              <li><strong>QEMU:</strong> <code>qemu-system-x86_64</code> (no physical board required!).</li>
+              <li><strong>QScope CLI:</strong> Rust toolchain (<code>cargo</code>) or the standalone <a href="../index.html" style="color:#22d3ee;">QScope Studio Web Workbench</a>.</li>
+            </ul>
+          `,
+        },
+        {
+          title: 'Install QScope & Source SDP 8.0',
+          duration: '3 min',
+          html: `
+            <div class="meta-bar"><span>STEP 2 OF 8</span><span>•</span><span>3 MIN</span></div>
+            <h1>Set Up Your QNX 8.0 Host Environment</h1>
+            <p>First, activate the QNX SDP 8.0 cross-compilation environment so <code>qcc</code>, <code>mkifs</code>, and <code>secpolcompile</code> are on your <code>PATH</code>:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>source ~/qnx800/qnxsdp-env.sh
+qcc -V</pre></div>
+            <p>Next, build the <strong>QScope</strong> native Rust CLI from the repository:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>git clone https://github.com/suptoo/qscope.git
+cd qscope/cli
+cargo build --release
+./target/release/qscope --help</pre></div>
+            <div class="callout">
+              <strong>No QNX SDP installed yet?</strong> You can still run every static analysis, security policy audit, and kernel trace profiling step immediately using <code>qscope</code> and the included QNX 8.0 sample artifacts in <code>examples/samples/</code>!
+            </div>
+          `,
+        },
+        {
+          title: 'Scaffold a QNX 8.0 Resource Manager',
+          duration: '4 min',
+          html: `
+            <div class="meta-bar"><span>STEP 3 OF 8</span><span>•</span><span>4 MIN</span></div>
+            <h1>Scaffold a Hardened Resource Manager</h1>
+            <p>In QNX 8.0's microkernel architecture, device drivers and services live in user space as <strong>Resource Managers</strong> that register paths like <code>/dev/lidar_sensor</code> with the process manager (<code>procnto</code>). Generate a complete project in one command:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>qscope scaffold resmgr --name lidar_sensor --out ./lidar_sensor
+cd lidar_sensor
+ls -la</pre></div>
+            <p>QScope generates five synchronized artifacts:</p>
+            <ul>
+              <li><code>src/main.c</code> — Uses <code>dispatch_create_channel()</code>, <code>iofunc_func_init()</code>, <code>resmgr_attach()</code>, and calls <code>secpol_transition_type(NULL, "lidar_sensor_t", 0)</code> immediately after attaching <code>/dev/lidar_sensor</code>.</li>
+              <li><code>lidar_sensor.secpol</code> — Minimal least-privilege QNX 8.0 security policy.</li>
+              <li><code>qnx8-qemu-x86_64.build</code> — QNX 8.0 IFS buildfile with <code>procnto-smp-instr</code>, <code>secpolpush</code>, <code>slogger2</code>, and <code>io-sock</code>.</li>
+              <li><code>Makefile</code> &amp; <code>run-qemu.sh</code> — Cross-compile with <code>qcc -Vgcc_ntox86_64</code> and boot directly in QEMU.</li>
+            </ul>
+          `,
+        },
+        {
+          title: 'Audit & Migrate IFS Buildfiles (7.1 → 8.0)',
+          duration: '4 min',
+          html: `
+            <div class="meta-bar"><span>STEP 4 OF 8</span><span>•</span><span>4 MIN</span></div>
+            <h1>Lint Your IFS Buildfile for QNX 8.0</h1>
+            <p>One of the most common migration pitfalls moving to QNX 8.0 is leaving legacy QNX 7.1 networking (<code>io-pkt-*</code>) or root-owned services in <code>mkifs</code> buildfiles. Run QScope against the legacy sample:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>qscope ifs analyze examples/samples/legacy-qnx71.build</pre></div>
+            <p>Notice how QScope immediately flags:</p>
+            <ul>
+              <li><code>QNX8-MIG-001</code> — Deprecated <code>io-pkt-v6-hc</code> (must migrate to QNX 8.0 <code>io-sock</code>).</li>
+              <li><code>QNX-SEC-004</code> — World-writable <code>[perms=0777]</code> attribute block.</li>
+              <li><code>QNX-OBS-001</code> — Missing <code>slogger2 &amp;</code> + <code>waitfor /dev/slog</code> boot barrier.</li>
+              <li><code>QNX-SEC-001</code> — Missing <code>secpol.bin</code> and <code>secpolpush</code> enforcement.</li>
+            </ul>
+            <p>Now verify our hardened QNX 8.0 buildfile scores <strong>100/100</strong>:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>qscope ifs analyze examples/samples/hardened-qnx8.build</pre></div>
+          `,
+          quiz: {
+            q: 'Which networking manager replaced legacy io-pkt in QNX 8.0?',
+            options: ['io-sock', 'net-dgram', 'devn-pkt8'],
+            answer: 0,
+            explain: 'Correct! QNX 8.0 replaces io-pkt with the modern FreeBSD-derived io-sock networking stack.',
+          },
+        },
+        {
+          title: 'Enforce Least-Privilege with SecPol',
+          duration: '4 min',
+          html: `
+            <div class="meta-bar"><span>STEP 5 OF 8</span><span>•</span><span>4 MIN</span></div>
+            <h1>Audit &amp; Harden QNX 8.0 Security Policies</h1>
+            <p>Running every daemon as root defeats microkernel fault isolation. QNX 8.0's <strong>Security Policy (secpol)</strong> framework lets you restrict each process type to only the exact abilities and <code>/dev/*</code> paths it needs.</p>
+            <p>Audit an overly permissive policy and emit an auto-hardened replacement:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>qscope secpol audit examples/samples/permissive.secpol --emit-hardened</pre></div>
+            <p>Compile your hardened policy into <code>secpol.bin</code> using QNX SDP 8.0:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>secpolcompile -o build/secpol.bin lidar_sensor.secpol</pre></div>
+            <div class="callout warn">
+              <strong>Pro Tip:</strong> Always invoke <code>secpolpush</code> as the very first command in your IFS <code>startup-script</code>, then launch services using <code>on -T &lt;type_t&gt; -u &lt;uid&gt;:&lt;gid&gt;</code>.
+            </div>
+          `,
+          quiz: {
+            q: 'Why should allow_attach specify /dev/lidar_sensor instead of /dev?',
+            options: [
+              'To prevent a compromised process from hijacking arbitrary system device paths',
+              'Because mkifs cannot parse paths shorter than 8 characters',
+              'To enable TCP port forwarding in io-sock',
+            ],
+            answer: 0,
+            explain: 'Exactly right — scoping allow_attach to a leaf path ensures the resource manager can only claim its own device node.',
+          },
+        },
+        {
+          title: 'Compile & Boot on QEMU x86_64',
+          duration: '3 min',
+          html: `
+            <div class="meta-bar"><span>STEP 6 OF 8</span><span>•</span><span>3 MIN</span></div>
+            <h1>Build the QNX 8.0 IFS Image &amp; Boot QEMU</h1>
+            <p>With QNX SDP 8.0 sourced, build the binary, compile the security policy, assemble the bootable IFS image, and launch QEMU:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>make ifs
+chmod +x run-qemu.sh
+./run-qemu.sh</pre></div>
+            <p>Inside the QNX 8.0 QEMU serial shell, verify your hardened resource manager responds cleanly and runs under its non-root secpol type:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>cat /dev/lidar_sensor
+# Output: {"status":"ok","device":"/dev/lidar_sensor","qnx":"8.0"}
+pidin -p lidar_sensor -F "%a %b %N %u %T"</pre></div>
+          `,
+        },
+        {
+          title: 'Profile Kernel Traces & Catch Priority Inversion',
+          duration: '4 min',
+          html: `
+            <div class="meta-bar"><span>STEP 7 OF 8</span><span>•</span><span>4 MIN</span></div>
+            <h1>Capture tracelogger Events &amp; Detect Priority Inversion</h1>
+            <p>Because our IFS boots the instrumented kernel (<code>procnto-smp-instr</code>), we can capture microsecond-accurate kernel scheduling and IPC events right inside QEMU:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre># Inside QNX 8.0 QEMU target:
+tracelogger -s 2 -f /tmp/qnx8.kev
+traceprinter -f /tmp/qnx8.kev &gt; /tmp/qnx8.trace.log</pre></div>
+            <p>Now analyze the trace on your host machine with <strong>QScope</strong>:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>qscope trace analyze examples/samples/priority-inversion.trace.log</pre></div>
+            <p>QScope reconstructs every <code>MsgSend → MsgReply</code> IPC round-trip and immediately catches our priority inversion: <code>brake_ctrl</code> (prio 55) was blocked while low-priority <code>ota_logger</code> (prio 14) executed on CPU 0!</p>
+            <div class="callout">
+              <strong>How to fix it in QNX 8.0:</strong> Ensure your resource manager channel does <em>not</em> set <code>_NTO_CHF_FIXED_PRIORITY</code> (QNX channels inherit client priority by default!) and initialize mutexes with <code>pthread_mutexattr_setprotocol(&amp;attr, PTHREAD_PRIO_INHERIT)</code>.
+            </div>
+          `,
+          quiz: {
+            q: 'Which QNX microkernel binary is required to capture kernel traces with tracelogger?',
+            options: ['procnto-smp-instr', 'procnto-min-boot', 'startup-x86-trace'],
+            answer: 0,
+            explain: 'Spot on! Only the instrumented kernel (procnto-smp-instr) emits kernel trace events for tracelogger.',
+          },
+        },
+        {
+          title: 'Launch QScope Studio & Next Steps',
+          duration: '1 min',
+          html: `
+            <div class="meta-bar"><span>STEP 8 OF 8</span><span>•</span><span>COMPLETE!</span></div>
+            <h1>Visualize Everything in QScope Studio</h1>
+            <p>Congratulations! You have built, hardened, and profiled a QNX 8.0 real-time system from scratch. You can launch the interactive visual workbench locally with:</p>
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre>qscope serve --port 8787 --static web/dist</pre></div>
+            <p>Or explore all four modules live right now in your browser:</p>
+            <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;">
+              <a class="pill-link" style="background:linear-gradient(135deg,#0891b2,#4f46e5);border:none;color:#fff;" href="../index.html">Open QScope Studio Workbench →</a>
+              <a class="pill-link" href="https://github.com/suptoo/qscope" target="_blank" rel="noreferrer">Star on GitHub ↗</a>
+            </div>
+          `,
+        },
+      ];
+
+      let current = 0;
+      const navEl = document.getElementById('stepNav');
+      const contentEl = document.getElementById('content');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+
+      function render() {
+        navEl.innerHTML = STEPS.map(
+          (s, i) => `
+          <li>
+            <button class="step-btn ${i === current ? 'active' : ''}" data-idx="${i}">
+              <span class="step-num">${i + 1}</span>
+              <span>${s.title}</span>
+            </button>
+          </li>`,
+        ).join('');
+
+        const step = STEPS[current];
+        let quizHtml = '';
+        if (step.quiz) {
+          quizHtml = `
+            <div class="quiz">
+              <h3>CHECKPOINT QUIZ</h3>
+              <p style="margin-bottom:10px;color:#f8fafc;">${step.quiz.q}</p>
+              ${step.quiz.options.map((o, idx) => `<button class="quiz-opt" data-opt="${idx}">${o}</button>`).join('')}
+              <div class="quiz-feedback" id="quizFeedback"></div>
+            </div>
+          `;
+        }
+        contentEl.innerHTML = step.html + quizHtml;
+
+        navEl.querySelectorAll('.step-btn').forEach((b) =>
+          b.addEventListener('click', () => {
+            current = Number(b.dataset.idx);
+            render();
+            window.scrollTo(0, 0);
+          }),
+        );
+
+        contentEl.querySelectorAll('.copy-btn').forEach((btn) =>
+          btn.addEventListener('click', () => {
+            const code = btn.nextElementSibling?.textContent || '';
+            navigator.clipboard?.writeText(code);
+            btn.textContent = 'Copied!';
+            setTimeout(() => (btn.textContent = 'Copy'), 1500);
+          }),
+        );
+
+        if (step.quiz) {
+          const fb = document.getElementById('quizFeedback');
+          contentEl.querySelectorAll('.quiz-opt').forEach((opt) =>
+            opt.addEventListener('click', () => {
+              const chosen = Number(opt.dataset.opt);
+              if (chosen === step.quiz.answer) {
+                fb.style.color = '#10b981';
+                fb.textContent = step.quiz.explain;
+              } else {
+                fb.style.color = '#f43f5e';
+                fb.textContent = 'Not quite — try another option!';
+              }
+            }),
+          );
+        }
+
+        prevBtn.disabled = current === 0;
+        nextBtn.textContent = current === STEPS.length - 1 ? 'Open QScope Studio →' : 'Next Step →';
+      }
+
+      prevBtn.addEventListener('click', () => {
+        if (current > 0) { current--; render(); window.scrollTo(0, 0); }
+      });
+      nextBtn.addEventListener('click', () => {
+        if (current < STEPS.length - 1) { current++; render(); window.scrollTo(0, 0); }
+        else { window.location.href = '../index.html'; }
+      });
+
+      render();
+    </script>
+  </body>
+</html>

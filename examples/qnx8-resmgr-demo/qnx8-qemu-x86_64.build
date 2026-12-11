@@ -1,0 +1,34 @@
+[virtual=x86_64,bios +compress] boot = {
+    startup-x86 -D8250
+    PATH=/proc/boot:/bin LD_LIBRARY_PATH=/proc/boot:/lib procnto-smp-instr -v
+}
+
+[+script] startup-script = {
+    display_msg "Booting QNX 8.0 QScope Image (lidar_sensor)..."
+    secpolpush
+    slogger2 &
+    waitfor /dev/slog
+    devc-ser8250 -e -b115200 &
+    waitfor /dev/ser1
+    on -T io_sock_t -u 100:100 io-sock -m pci &
+    on -T lidar_sensor_t -u 200:200 /proc/boot/lidar_sensor &
+    waitfor /dev/lidar_sensor
+    reopen /dev/ser1
+    [+session] ksh &
+}
+
+[type=link] /bin/sh=/proc/boot/ksh
+/proc/boot/secpol.bin = build/secpol.bin
+/proc/boot/lidar_sensor = build/lidar_sensor
+libc.so
+libsecpol.so
+libslog2.so
+libsocket.so
+slogger2
+secpolpush
+devc-ser8250
+io-sock
+ksh
+cat
+pidin
+tracelogger

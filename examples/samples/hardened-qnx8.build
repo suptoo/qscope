@@ -1,0 +1,37 @@
+# Hardened QNX 8.0 x86_64 QEMU Buildfile (io-sock + secpolpush + procnto-smp-instr)
+[virtual=x86_64,bios +compress] boot = {
+    startup-x86 -D8250
+    PATH=/proc/boot:/bin LD_LIBRARY_PATH=/proc/boot:/lib procnto-smp-instr -v
+}
+
+[+script] startup-script = {
+    display_msg "Booting Hardened QNX 8.0 Autonomous Telemetry Image..."
+    secpolpush
+    slogger2 &
+    waitfor /dev/slog
+    devc-ser8250 -e -b115200 &
+    waitfor /dev/ser1
+    on -T io_sock_t -u 100:100 io-sock -m pci &
+    on -T lidar_sensor_t -u 200:200 /proc/boot/lidar_sensor &
+    waitfor /dev/lidar_sensor
+    on -T adas_ctrl_t -u 210:210 /proc/boot/adas_ctrl &
+    reopen /dev/ser1
+    [+session] ksh &
+}
+
+[type=link] /bin/sh=/proc/boot/ksh
+[perms=0555]
+/proc/boot/secpol.bin = build/secpol.bin
+/proc/boot/lidar_sensor = build/lidar_sensor
+/proc/boot/adas_ctrl = build/adas_ctrl
+libc.so
+libsecpol.so
+libslog2.so
+libsocket.so
+slogger2
+secpolpush
+devc-ser8250
+io-sock
+tracelogger
+ksh
+pidin

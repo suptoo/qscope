@@ -1,0 +1,24 @@
+# Legacy QNX 7.1 x86_64 Buildfile (Needs Migration to QNX 8.0 + Security Hardening)
+[virtual=x86_64,bios] boot = {
+    startup-x86 -D8250
+    PATH=/proc/boot:/bin procnto-smp -v
+}
+
+[+script] startup-script = {
+    display_msg "Starting Legacy QNX 7.1 Image..."
+    devc-con-hid -n4 &
+    random -t &
+    io-pkt-v6-hc -d e1000 &
+    lidar_resmgr &
+    adas_telemetry &
+    [+session] ksh &
+}
+
+[perms=0777]
+/proc/boot/lidar_resmgr = build/lidar_resmgr
+/proc/boot/adas_telemetry = build/adas_telemetry
+libc.so
+io-pkt-v6-hc
+devc-con-hid
+random
+ksh

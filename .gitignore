@@ -1,0 +1,6 @@
+cli/target/
+web/node_modules/
+web/dist/
+*.kev
+.DS_Store
+Thumbs.db

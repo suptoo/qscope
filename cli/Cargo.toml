@@ -1,0 +1,18 @@
+[package]
+name = "qscope"
+version = "0.1.0"
+edition = "2021"
+description = "Real-time QNX 8.0 host developer tool: IFS buildfile analyzer, secpol least-privilege auditor, kernel trace profiler, and QNX SDP 8.0 scaffolder."
+license = "MIT"
+repository = "https://github.com/suptoo/qscope"
+keywords = ["qnx", "rtos", "mkifs", "secpol", "tracelogger"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "qscope"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
